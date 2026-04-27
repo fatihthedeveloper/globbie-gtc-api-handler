@@ -1,0 +1,75 @@
+use std::collections::HashMap;
+use tracing::{error, info};
+use crate::models::oauth2::{Oauth2TokenRequest, Oauth2UserInfoRequest};
+use crate::models::user_repository::UserRepoPutRequest;
+use crate::service::oauth2::Oauth2Service;
+use crate::service::token::TokenService;
+use crate::service::user_repository::UserRepository;
+
+#[async_trait::async_trait]
+pub trait AuthenticationService {
+    async fn authenticate(&self, code: &str) -> Result<String, String>;
+}
+
+pub struct SimpleAuthenticationService {
+    pub oauth2_service: Box<dyn Oauth2Service + Send + Sync>,
+    pub user_repository: Box<dyn UserRepository + Send + Sync>,
+    pub token_service: Box<dyn TokenService + Send + Sync>,
+}
+
+#[async_trait::async_trait]
+impl AuthenticationService for SimpleAuthenticationService {
+    async fn authenticate(&self, code: &str) -> Result<String, String> {
+        info!("Starting authentication process");
+        let response = self.oauth2_service
+            .get_access_token(&Oauth2TokenRequest { code: code.to_string() })
+            .await;
+
+        if let Err(e) = response {
+            error!("Failed to get access token: {}", e);
+            return Err(e);
+        }
+
+        info!("Access token received successfully");
+        let user_data_response = self.oauth2_service
+            .get_user_info(&Oauth2UserInfoRequest { access_token: response?.access_token })
+            .await;
+
+        if let Err(e) = user_data_response {
+            error!("Failed to get user info: {}", e);
+            return Err(e);
+        }
+
+        let username = user_data_response?.user_id;
+        info!("User info received for user: {}", username);
+
+        let get_response = self.user_repository.get_user(&username).await;
+        if let Err(e) = get_response {
+            info!("User {} not found, creating new record. Error: {}", username, e);
+            let put_response = self.user_repository.put_user(&UserRepoPutRequest {
+                username: username.to_string(),
+                display_name: username.to_string(),
+                bio: "-".to_string(),
+                avatar_url: "-".to_string(),
+            }).await;
+
+            if let Err(e) = put_response {
+                error!("Failed to create user record: {}", e);
+                return Err(e);
+            }
+            info!("User record created successfully");
+        }
+
+        let mut claims = HashMap::new();
+        claims.insert("sub".to_string(), username.to_string());
+        let token_response = self.token_service.generate_token(&claims);
+
+        if let Err(e) = token_response {
+            error!("Failed to generate internal token: {}", e);
+            return Err(e);
+        }
+
+        info!("Internal token generated successfully");
+        Ok(token_response?.to_string())
+    }
+}
