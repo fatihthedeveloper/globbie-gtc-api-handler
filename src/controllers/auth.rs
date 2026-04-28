@@ -27,7 +27,17 @@ impl Endpoint for AuthorizeEndpoint {
             }
         };
 
-        let response = self.authentication_service.authenticate(code).await;
+        let provider = match event.payload.query_string_parameters.get("provider") {
+            Some(c) => c,
+            None => {
+                error!("Missing 'provider' query parameter");
+                return Ok(utilities::response::build_error_response("Missing provider parameter".to_string()));
+            }
+        };
+
+        let response = self.authentication_service
+            .authenticate(code, provider)
+            .await;
         if let Err(e) = response {
             error!("Authentication Failed: {}", e);
             return Ok(utilities::response::build_error_response("Authentication Failed".to_string()));

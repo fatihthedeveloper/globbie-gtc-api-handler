@@ -8,7 +8,7 @@ use crate::service::user_repository::UserRepository;
 
 #[async_trait::async_trait]
 pub trait AuthenticationService {
-    async fn authenticate(&self, code: &str) -> Result<String, String>;
+    async fn authenticate(&self, code: &str, provider: &str) -> Result<String, String>;
 }
 
 pub struct SimpleAuthenticationService {
@@ -19,11 +19,13 @@ pub struct SimpleAuthenticationService {
 
 #[async_trait::async_trait]
 impl AuthenticationService for SimpleAuthenticationService {
-    async fn authenticate(&self, code: &str) -> Result<String, String> {
+    async fn authenticate(&self, code: &str, provider: &str) -> Result<String, String> {
         info!("Starting authentication process");
         let response = self.oauth2_service
-            .get_access_token(&Oauth2TokenRequest { code: code.to_string() })
-            .await;
+            .get_access_token(&Oauth2TokenRequest {
+                code: code.to_string(),
+                provider: provider.to_string(),
+            }).await;
 
         if let Err(e) = response {
             error!("Failed to get access token: {}", e);
@@ -32,8 +34,10 @@ impl AuthenticationService for SimpleAuthenticationService {
 
         info!("Access token received successfully");
         let user_data_response = self.oauth2_service
-            .get_user_info(&Oauth2UserInfoRequest { access_token: response?.access_token })
-            .await;
+            .get_user_info(&Oauth2UserInfoRequest {
+                access_token: response?.access_token,
+                provider: provider.to_string(),
+            }).await;
 
         if let Err(e) = user_data_response {
             error!("Failed to get user info: {}", e);
@@ -62,6 +66,7 @@ impl AuthenticationService for SimpleAuthenticationService {
 
         let mut claims = HashMap::new();
         claims.insert("sub".to_string(), username.to_string());
+        claims.insert("pvd".to_string(), provider.to_string());
         let token_response = self.token_service.generate_token(&claims);
 
         if let Err(e) = token_response {
