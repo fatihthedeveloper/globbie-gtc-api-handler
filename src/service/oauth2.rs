@@ -34,7 +34,7 @@ impl Oauth2Service for TwitchOauth2service {
             .await
             .map_err(|e| e.to_string())?;
 
-        debug!("Response: {:?}", body);
+        info!("Response: {:?}", body);
 
         let v: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| e.to_string())?;
@@ -113,7 +113,7 @@ impl Oauth2Service for GitHubOauth2service {
             .await
             .map_err(|e| e.to_string())?;
 
-        debug!("Response: {:?}", body);
+        info!("Response: {:?}", body);
 
         let v: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| e.to_string())?;

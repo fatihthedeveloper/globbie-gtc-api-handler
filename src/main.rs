@@ -11,7 +11,7 @@ use crate::controllers::auth::{AuthorizeEndpoint, Endpoint};
 use crate::service::authentication::SimpleAuthenticationService;
 use crate::service::oauth2::{GitHubOauth2service, MultiProviderOauth2service, Oauth2Service, TwitchOauth2service};
 use crate::service::token::{JwtTokenService};
-use crate::service::user_repository::MockUserRepository;
+use crate::service::user_repository::{CloudflareD1UserRepository};
 
 async fn handler(event: LambdaEvent<LambdaFunctionUrlRequest>) -> Result<LambdaFunctionUrlResponse, String> {
     let action = event.payload.headers
@@ -35,7 +35,11 @@ async fn handler(event: LambdaEvent<LambdaFunctionUrlRequest>) -> Result<LambdaF
                     ]),
                 }),
                 token_service: Box::new(JwtTokenService{}),
-                user_repository: Box::new(MockUserRepository{})
+                user_repository: Box::new(CloudflareD1UserRepository{
+                    d1_database: Box::new(service::d1_database::SimpleD1Database{
+                        client: client.clone()
+                    })
+                })
             }),
         }.handle(event).await,
         _ => {
