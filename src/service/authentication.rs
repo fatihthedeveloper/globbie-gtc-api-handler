@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tracing::{error, info};
 use crate::models::oauth2::{Oauth2TokenRequest, Oauth2UserInfoRequest};
 use crate::models::user_repository::UserRepoPutRequest;
@@ -50,11 +51,22 @@ impl AuthenticationService for SimpleAuthenticationService {
         let get_response = self.user_repository.get_user(&username).await;
         if let Err(e) = get_response {
             info!("User {} not found, creating new record. Error: {}", username, e);
+            let current_millis = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as i64;
+            let avatar_url = format!("https://api.dicebear.com/9.x/thumbs/svg?seed={}", username);
+            let final_username = format!("{}@{}", username, provider);
             let put_response = self.user_repository.put_user(&UserRepoPutRequest {
-                username: username.to_string(),
+                username: final_username.to_string(),
                 display_name: username.to_string(),
-                bio: "-".to_string(),
-                avatar_url: "-".to_string(),
+                bio: "Hi!".to_string(),
+                avatar_url,
+                region: "ID".to_string(),
+                created_at: current_millis,
+                last_updated_at: current_millis,
+                banned: false,
+                verified: false,
             }).await;
 
             if let Err(e) = put_response {
