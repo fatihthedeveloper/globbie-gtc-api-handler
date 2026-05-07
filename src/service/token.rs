@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::env;
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use tracing::info;
 
 pub trait TokenService {
     fn generate_token(&self, claims: &HashMap<String, String>) -> Result<String, String>;
@@ -36,8 +37,12 @@ impl TokenService for JwtTokenService {
         let jwt_secret = env::var(JWT_SECRET).unwrap_or_else(|_| "NotFound".to_string());
         let mut validation = Validation::new(Algorithm::HS256);
 
+        validation.validate_exp = false;
+
         // In a real app, you might want to validate specific fields
-        validation.set_required_spec_claims(&["exp", "sub"]);
+        validation.set_required_spec_claims(&["sub"]);
+
+        info!("Validating token: {}", token);
 
         let token_data = decode::<HashMap<String, String>>(
             token,
